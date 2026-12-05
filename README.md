@@ -161,6 +161,10 @@ go test ./...     # mit Node.js wird auch die JS-Implementierung geprüft
   # → ghcr.io/malte9202/passphrase:1.0.0, :1.0 und :latest
   ```
 
+## Lizenz
+
+Der Code steht unter der [MIT-Lizenz](LICENSE). Für die eingebetteten Wortlisten gelten ihre eigenen Lizenzen (siehe unten).
+
 ## Wortlisten und Lizenzen
 
 - `wordlists/de.txt`: `de-7776-v1.txt` aus [dys2p/wordlists-de](https://github.com/dys2p/wordlists-de), wahlweise Unlicense, CC0 oder BSD-3 (siehe `wordlists/licenses/`)
