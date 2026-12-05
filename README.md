@@ -151,6 +151,20 @@ web/static/app.js           Oberfläche
 go test ./...     # mit Node.js wird auch die JS-Implementierung geprüft
 ```
 
+## CI und Releases
+
+- Jeder Push auf `main` und jeder Pull Request durchläuft `gofmt`, `go vet` und `go test -race` (GitHub Actions, `.github/workflows/ci.yml`).
+- Ein Versions-Tag erzeugt ein Docker-Image in der GitHub Container Registry:
+
+  ```sh
+  git tag v1.0.0 && git push origin v1.0.0
+  # → ghcr.io/malte9202/passphrase:1.0.0, :1.0 und :latest
+  ```
+
+## Lizenz
+
+Der Code steht unter der [MIT-Lizenz](LICENSE). Für die eingebetteten Wortlisten gelten ihre eigenen Lizenzen (siehe unten).
+
 ## Wortlisten und Lizenzen
 
 - `wordlists/de.txt`: `de-7776-v1.txt` aus [dys2p/wordlists-de](https://github.com/dys2p/wordlists-de), wahlweise Unlicense, CC0 oder BSD-3 (siehe `wordlists/licenses/`)
