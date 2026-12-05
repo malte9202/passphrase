@@ -14,8 +14,8 @@ import (
 	"syscall"
 	"time"
 
-	"passphrase/internal/server"
-	"passphrase/wordlists"
+	"github.com/malte9202/passphrase/internal/server"
+	"github.com/malte9202/passphrase/wordlists"
 )
 
 func main() {

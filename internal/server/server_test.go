@@ -11,9 +11,9 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"passphrase/internal/generator"
-	"passphrase/internal/i18n"
-	"passphrase/wordlists"
+	"github.com/malte9202/passphrase/internal/generator"
+	"github.com/malte9202/passphrase/internal/i18n"
+	"github.com/malte9202/passphrase/wordlists"
 )
 
 func newTestServer(t *testing.T, cfg Config) http.Handler {

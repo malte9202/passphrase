@@ -21,11 +21,11 @@ import (
 	"strconv"
 	"strings"
 
-	"passphrase/internal/generator"
-	"passphrase/internal/i18n"
-	"passphrase/internal/ratelimit"
-	"passphrase/web"
-	"passphrase/wordlists"
+	"github.com/malte9202/passphrase/internal/generator"
+	"github.com/malte9202/passphrase/internal/i18n"
+	"github.com/malte9202/passphrase/internal/ratelimit"
+	"github.com/malte9202/passphrase/web"
+	"github.com/malte9202/passphrase/wordlists"
 )
 
 // Config controls deployment related behavior.
