@@ -143,3 +143,77 @@ func TestEntropy(t *testing.T) {
 		t.Fatalf("Entropy = %v, want %v", got, want)
 	}
 }
+
+func TestAvoidAmbiguousCharsets(t *testing.T) {
+	for _, set := range []string{SafeDigits, SafeSymbols} {
+		if strings.ContainsAny(set, Ambiguous) {
+			t.Errorf("safe set %q contains ambiguous characters", set)
+		}
+	}
+	if SafeDigits != "23456789" {
+		t.Errorf("SafeDigits = %q", SafeDigits)
+	}
+}
+
+func TestAvoidAmbiguousWords(t *testing.T) {
+	g := New([]string{"igel", "insel", "lampe", "oper", "mond", "haus", "kilo"})
+	cases := map[string][]string{
+		CaseLower:  {"igel", "insel", "lampe", "oper", "mond", "haus", "kilo"},
+		CaseTitle:  {"lampe", "oper", "mond", "haus", "kilo"},
+		CaseRandom: {"lampe", "oper", "mond", "haus", "kilo"},
+		CaseUpper:  {"igel", "insel", "lampe", "oper", "mond", "haus", "kilo"},
+	}
+	for c, want := range cases {
+		o := DefaultOptions()
+		o.Case, o.AvoidAmbiguous = c, true
+		if got := g.Words(o); strings.Join(got, ",") != strings.Join(want, ",") {
+			t.Errorf("%s: Words = %v, want %v", c, got, want)
+		}
+	}
+	// Words containing ambiguous characters themselves are always dropped.
+	g = New([]string{"r2d2", "c3po", "b1ld", "neun"})
+	o := DefaultOptions()
+	o.AvoidAmbiguous = true
+	if got := g.Words(o); strings.Join(got, ",") != "r2d2,c3po,neun" {
+		t.Errorf("Words = %v", got)
+	}
+}
+
+func TestAvoidAmbiguousGenerate(t *testing.T) {
+	g := New([]string{"igel", "lampe", "mond", "haus"})
+	for _, c := range []string{CaseLower, CaseTitle, CaseUpper, CaseRandom} {
+		for _, sep := range []string{SepDigit, SepSymbol} {
+			o := Options{Words: 6, Separator: sep, Case: c, AppendDigit: true, AppendSymbol: true, AvoidAmbiguous: true, Count: MaxCount}
+			out, err := g.Generate(o)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, p := range out {
+				if strings.ContainsAny(p, "01|!") || (strings.Contains(p, "I") && strings.Contains(p, "l")) {
+					t.Errorf("%s/%s: %q contains ambiguous characters", c, sep, p)
+				}
+			}
+		}
+	}
+}
+
+func TestAvoidAmbiguousCustomSep(t *testing.T) {
+	o := DefaultOptions()
+	o.Separator, o.CustomSep, o.AvoidAmbiguous = SepCustom, "|", true
+	if o.Validate() == nil {
+		t.Fatal("ambiguous custom separator accepted")
+	}
+	o.AvoidAmbiguous = false
+	if err := o.Validate(); err != nil {
+		t.Fatalf("custom separator rejected without option: %v", err)
+	}
+}
+
+func TestEntropyAvoidAmbiguous(t *testing.T) {
+	o := DefaultOptions()
+	o.AvoidAmbiguous, o.AppendDigit, o.AppendSymbol = true, true, true
+	want := 5*13 + math.Log2(8) + math.Log2(float64(len(Symbols)-1))
+	if got := Entropy(o, 8192); math.Abs(got-want) > 1e-9 {
+		t.Fatalf("Entropy = %v, want %v", got, want)
+	}
+}

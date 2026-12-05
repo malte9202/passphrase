@@ -54,12 +54,15 @@
     const strong = document.createElement("strong");
     strong.textContent = data.entropy_bits;
     label.append(strong, " Bit pro Passphrase");
+    const size = document.createElement("small");
+    size.className = "listsize";
+    size.textContent = "(" + data.wordlist_size + " Wörter nutzbar)";
     const meter = document.createElement("meter");
     Object.assign(meter, { min: 0, max: 128, low: 50, high: 80, optimum: 128, value: data.entropy_bits });
     const strength = document.createElement("span");
     strength.className = "strength";
     strength.textContent = data.strength;
-    ent.append(label, meter, strength);
+    ent.append(label, size, meter, strength);
 
     const ul = document.createElement("ul");
     ul.className = "phrases";

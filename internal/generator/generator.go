@@ -23,8 +23,30 @@ const (
 	MaxSepLength = 3
 )
 
-// Symbols that may be appended to a passphrase.
-const Symbols = "!#$%&*+-=?@^_~"
+// Character sets for random digits and symbols.
+const (
+	Digits  = "0123456789"
+	Symbols = "!#$%&*+-=?@^_~"
+)
+
+// Ambiguous lists characters that are easily confused with each other
+// (0/O, 1/l/I/|, !). With Options.AvoidAmbiguous none of them is produced.
+const Ambiguous = "0O1lI|!"
+
+// Reduced character sets used with Options.AvoidAmbiguous.
+var (
+	SafeDigits  = without(Digits, Ambiguous)
+	SafeSymbols = without(Symbols, Ambiguous)
+)
+
+func without(set, remove string) string {
+	return strings.Map(func(r rune) rune {
+		if strings.ContainsRune(remove, r) {
+			return -1
+		}
+		return r
+	}, set)
+}
 
 // Separator modes.
 const (
@@ -62,7 +84,9 @@ type Options struct {
 	Case         string // one of the Case* constants
 	AppendDigit  bool   // append a random digit
 	AppendSymbol bool   // append a random symbol
-	Count        int    // number of passphrases to generate
+	// AvoidAmbiguous prevents characters that look alike (see Ambiguous).
+	AvoidAmbiguous bool
+	Count          int // number of passphrases to generate
 }
 
 // DefaultOptions returns sensible defaults.
@@ -95,6 +119,9 @@ func (o Options) Validate() error {
 				errs = append(errs, errors.New("eigenes Trennzeichen enthält Steuerzeichen"))
 				break
 			}
+		}
+		if o.AvoidAmbiguous && strings.ContainsAny(o.CustomSep, Ambiguous) {
+			errs = append(errs, fmt.Errorf("eigenes Trennzeichen enthält leicht verwechselbare Zeichen (%s)", Ambiguous))
 		}
 	default:
 		errs = append(errs, fmt.Errorf("unbekanntes Trennzeichen %q", o.Separator))
@@ -135,14 +162,67 @@ func (g *Generator) randChar(set string) (string, error) {
 	return set[i : i+1], nil
 }
 
+func (o Options) digits() string {
+	if o.AvoidAmbiguous {
+		return SafeDigits
+	}
+	return Digits
+}
+
+func (o Options) symbols() string {
+	if o.AvoidAmbiguous {
+		return SafeSymbols
+	}
+	return Symbols
+}
+
+// Words returns the words usable with opts.
+//
+// With AvoidAmbiguous, digits and symbols never contain 0, 1 or !, so O, o
+// and l are no longer ambiguous. The remaining confusion is a capital I next
+// to a lowercase l: upper-case phrases contain no l, all other modes must
+// not contain an I. Words are dropped if any of their possible spellings
+// in the chosen case would break these rules.
+func (g *Generator) Words(opts Options) []string {
+	if !opts.AvoidAmbiguous {
+		return g.words
+	}
+	forbidden := "01|!I"
+	if opts.Case == CaseUpper {
+		forbidden = "01|!l"
+	}
+	out := make([]string, 0, len(g.words))
+	for _, w := range g.words {
+		var forms []string
+		switch opts.Case {
+		case CaseUpper:
+			forms = []string{strings.ToUpper(w)}
+		case CaseTitle:
+			forms = []string{title(w)}
+		case CaseRandom:
+			forms = []string{w, title(w)}
+		default:
+			forms = []string{strings.ToLower(w)}
+		}
+		if !strings.ContainsAny(strings.Join(forms, ""), forbidden) {
+			out = append(out, w)
+		}
+	}
+	return out
+}
+
 // Generate creates opts.Count passphrases.
 func (g *Generator) Generate(opts Options) ([]string, error) {
 	if err := opts.Validate(); err != nil {
 		return nil, err
 	}
+	words := g.Words(opts)
+	if len(words) == 0 {
+		return nil, errors.New("zu wenige Wörter für diese Einstellungen")
+	}
 	out := make([]string, 0, opts.Count)
 	for range opts.Count {
-		p, err := g.one(opts)
+		p, err := g.one(opts, words)
 		if err != nil {
 			return nil, err
 		}
@@ -151,7 +231,7 @@ func (g *Generator) Generate(opts Options) ([]string, error) {
 	return out, nil
 }
 
-func (g *Generator) one(opts Options) (string, error) {
+func (g *Generator) one(opts Options, words []string) (string, error) {
 	var b strings.Builder
 	for i := range opts.Words {
 		if i > 0 {
@@ -161,25 +241,25 @@ func (g *Generator) one(opts Options) (string, error) {
 			}
 			b.WriteString(sep)
 		}
-		idx, err := g.randInt(len(g.words))
+		idx, err := g.randInt(len(words))
 		if err != nil {
 			return "", err
 		}
-		w, err := g.applyCase(g.words[idx], opts.Case)
+		w, err := g.applyCase(words[idx], opts.Case)
 		if err != nil {
 			return "", err
 		}
 		b.WriteString(w)
 	}
 	if opts.AppendDigit {
-		d, err := g.randChar("0123456789")
+		d, err := g.randChar(opts.digits())
 		if err != nil {
 			return "", err
 		}
 		b.WriteString(d)
 	}
 	if opts.AppendSymbol {
-		s, err := g.randChar(Symbols)
+		s, err := g.randChar(opts.symbols())
 		if err != nil {
 			return "", err
 		}
@@ -191,9 +271,9 @@ func (g *Generator) one(opts Options) (string, error) {
 func (g *Generator) separator(opts Options) (string, error) {
 	switch opts.Separator {
 	case SepDigit:
-		return g.randChar("0123456789")
+		return g.randChar(opts.digits())
 	case SepSymbol:
-		return g.randChar(Symbols)
+		return g.randChar(opts.symbols())
 	case SepCustom:
 		return opts.CustomSep, nil
 	default:
@@ -231,25 +311,25 @@ func title(w string) string {
 }
 
 // Entropy returns the entropy in bits of a single passphrase generated with
-// opts from a list of listSize words. Only randomness is counted; fixed
+// opts from a list of listSize usable words (see Generator.Words). Only randomness is counted; fixed
 // transformations (e.g. upper case) add nothing.
 func Entropy(opts Options, listSize int) float64 {
 	bits := float64(opts.Words) * math.Log2(float64(listSize))
 	seps := float64(opts.Words - 1)
 	switch opts.Separator {
 	case SepDigit:
-		bits += seps * math.Log2(10)
+		bits += seps * math.Log2(float64(len(opts.digits())))
 	case SepSymbol:
-		bits += seps * math.Log2(float64(len(Symbols)))
+		bits += seps * math.Log2(float64(len(opts.symbols())))
 	}
 	if opts.Case == CaseRandom {
 		bits += float64(opts.Words)
 	}
 	if opts.AppendDigit {
-		bits += math.Log2(10)
+		bits += math.Log2(float64(len(opts.digits())))
 	}
 	if opts.AppendSymbol {
-		bits += math.Log2(float64(len(Symbols)))
+		bits += math.Log2(float64(len(opts.symbols())))
 	}
 	return bits
 }

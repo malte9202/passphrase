@@ -87,3 +87,4 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 button.copy { background: transparent; color: var(--accent); padding: .3rem .7rem; font-size: .875rem; white-space: nowrap; }
 button.copy.done { border-color: var(--ok); color: var(--ok); }
 .error { color: var(--err); font-weight: 500; margin: 0; }
+.listsize { color: var(--muted); }

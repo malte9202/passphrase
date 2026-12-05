@@ -109,6 +109,7 @@ func (s *Server) parse(q url.Values) (request, error) {
 	}
 	req.Opts.AppendDigit = isTrue(q.Get("digit"))
 	req.Opts.AppendSymbol = isTrue(q.Get("symbol"))
+	req.Opts.AvoidAmbiguous = isTrue(q.Get("noamb"))
 	if err != nil {
 		return req, err
 	}
@@ -137,17 +138,19 @@ type result struct {
 
 func (s *Server) generate(req request) (result, error) {
 	list := s.byID[req.Lang]
-	phrases, err := generator.New(list.Words).Generate(req.Opts)
+	gen := generator.New(list.Words)
+	phrases, err := gen.Generate(req.Opts)
 	if err != nil {
 		return result{}, err
 	}
-	bits := generator.Entropy(req.Opts, len(list.Words))
+	size := len(gen.Words(req.Opts))
+	bits := generator.Entropy(req.Opts, size)
 	return result{
 		Passphrases: phrases,
 		Entropy:     math.Round(bits*10) / 10,
 		Strength:    generator.Strength(bits),
 		WordList:    list.Name,
-		ListSize:    len(list.Words),
+		ListSize:    size,
 	}, nil
 }
 
@@ -179,6 +182,7 @@ type pageData struct {
 	MaxCount int
 	MaxSep   int
 	Symbols  string
+	Ambig    string
 }
 
 func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
@@ -189,6 +193,7 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 		MaxCount: generator.MaxCount,
 		MaxSep:   generator.MaxSepLength,
 		Symbols:  generator.Symbols,
+		Ambig:    generator.Ambiguous,
 	}
 	req, err := s.parse(r.URL.Query())
 	data.Req = req

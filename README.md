@@ -10,6 +10,7 @@ Sie kommt ohne externe Abhängigkeiten aus (nur die Go-Standardbibliothek). Wort
 - Trennzeichen: `-` `.` `_`, Leerzeichen, keins, zufällige Ziffer, zufälliges Sonderzeichen oder ein eigenes (max. 3 Zeichen)
 - Schreibweise: klein, Großer Anfangsbuchstabe, GROSS, zufällig gemischt
 - optional eine Ziffer und/oder ein Sonderzeichen anhängen
+- **ähnlich aussehende Zeichen vermeiden** (`0 O 1 l I | !`), siehe unten
 - 1–20 Passphrasen auf einmal
 - Anzeige der Entropie in Bit mit grober Einstufung
 - Kopieren-Button und Live-Aktualisierung (funktioniert auch ohne JavaScript)
@@ -42,6 +43,7 @@ docker run --rm -p 8080:8080 passphrase
 | `case`    | `lower`, `title`, `upper`, `random` | `lower` |
 | `digit`   | `on`/`true`: Ziffer anhängen | aus |
 | `symbol`  | `on`/`true`: Sonderzeichen anhängen | aus |
+| `noamb`   | `on`/`true`: ähnlich aussehende Zeichen vermeiden | aus |
 | `count`   | 1–20 | 5 |
 
 ```sh
@@ -50,6 +52,19 @@ $ curl 'localhost:8080/api/generate?lang=en&words=6&sep=dot&count=2'
 ```
 
 Ungültige Parameter führen zu HTTP 400 mit `{"error": "..."}`.
+
+## Ähnlich aussehende Zeichen vermeiden
+
+Mit dieser Option (`noamb=on`) bleiben Passphrasen auch beim Abtippen eindeutig, ohne dass unnötig Entropie verloren geht:
+
+- Zufällige Ziffern kommen nur aus `2–9`, also ohne `0` und `1`.
+- Zufällige Sonderzeichen enthalten kein `!`.
+- Da `0` und `1` fehlen, sind `O`/`o` und `l` nicht mehr verwechselbar. Übrig bleibt nur **großes `I` gegen kleines `l`**:
+  - Bei `GROSS` kommt kein `l` vor, bei `klein` kein `I`. Hier wird kein Wort entfernt.
+  - Bei *Großer Anfangsbuchstabe* und *zufällig* fallen Wörter weg, die mit `i` beginnen (Deutsch: 8192 → 8058, Englisch: 7776 → 7661 Wörter).
+- Ein eigenes Trennzeichen mit einem der Zeichen `0O1lI|!` wird abgelehnt.
+
+Die angezeigte Entropie berücksichtigt die verkleinerten Zeichensätze und Wortlisten. Die Anzahl der tatsächlich nutzbaren Wörter steht neben der Entropie.
 
 ## Sicherheit
 

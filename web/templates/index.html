@@ -62,6 +62,7 @@
     <fieldset class="checks">
       <label><input type="checkbox" name="digit" value="on"{{if .Req.Opts.AppendDigit}} checked{{end}}> Ziffer anhängen</label>
       <label><input type="checkbox" name="symbol" value="on"{{if .Req.Opts.AppendSymbol}} checked{{end}}> Sonderzeichen anhängen <small>({{.Symbols}})</small></label>
+      <label><input type="checkbox" name="noamb" value="on"{{if .Req.Opts.AvoidAmbiguous}} checked{{end}}> Ähnlich aussehende Zeichen vermeiden <small>({{.Ambig}})</small></label>
     </fieldset>
 
     <button type="submit">Neu generieren</button>
@@ -72,6 +73,7 @@
     {{with .Result}}
     <div class="entropy">
       <span>Entropie: <strong id="bits">{{.Entropy}}</strong> Bit pro Passphrase</span>
+      <small class="listsize">({{.ListSize}} Wörter nutzbar)</small>
       <meter id="meter" min="0" max="128" low="50" high="80" optimum="128" value="{{.Entropy}}"></meter>
       <span id="strength" class="strength">{{.Strength}}</span>
     </div>
