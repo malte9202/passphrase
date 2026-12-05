@@ -88,3 +88,4 @@ button.copy { background: transparent; color: var(--accent); padding: .3rem .7re
 button.copy.done { border-color: var(--ok); color: var(--ok); }
 .error { color: var(--err); font-weight: 500; margin: 0; }
 .listsize { color: var(--muted); }
+.checks code { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; }

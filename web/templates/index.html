@@ -61,8 +61,8 @@
 
     <fieldset class="checks">
       <label><input type="checkbox" name="digit" value="on"{{if .Req.Opts.AppendDigit}} checked{{end}}> Ziffer anhängen</label>
-      <label><input type="checkbox" name="symbol" value="on"{{if .Req.Opts.AppendSymbol}} checked{{end}}> Sonderzeichen anhängen <small>({{.Symbols}})</small></label>
-      <label><input type="checkbox" name="noamb" value="on"{{if .Req.Opts.AvoidAmbiguous}} checked{{end}}> Ähnlich aussehende Zeichen vermeiden <small>({{.Ambig}})</small></label>
+      <label><input type="checkbox" name="symbol" value="on"{{if .Req.Opts.AppendSymbol}} checked{{end}}> Sonderzeichen anhängen <small>(<code>{{.Symbols}}</code>)</small></label>
+      <label><input type="checkbox" name="noamb" value="on"{{if .Req.Opts.AvoidAmbiguous}} checked{{end}}> Ähnlich aussehende Zeichen vermeiden <small>(<code>{{.Ambig}}</code>)</small></label>
     </fieldset>
 
     <button type="submit">Neu generieren</button>
