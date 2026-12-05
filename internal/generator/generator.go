@@ -1,11 +1,14 @@
 // Package generator creates passphrases using a cryptographically secure
 // random number generator.
+//
+// The same algorithm is implemented in JavaScript (web/static/passgen.js)
+// so that passphrases can be generated locally in the browser. Keep both
+// implementations in sync; TestJSParity in internal/server checks this.
 package generator
 
 import (
 	"crypto/rand"
 	"errors"
-	"fmt"
 	"io"
 	"math"
 	"math/big"
@@ -21,7 +24,13 @@ const (
 	MinCount     = 1
 	MaxCount     = 20
 	MaxSepLength = 3
+	MaxMinLength = 128
 )
+
+// MinLengthProbability is the smallest acceptable probability that a random
+// phrase reaches the requested minimum length. Below that, rejection
+// sampling would need too many attempts and lose too much entropy.
+const MinLengthProbability = 0.001
 
 // Character sets for random digits and symbols.
 const (
@@ -60,6 +69,15 @@ const (
 	SepCustom = "custom"
 )
 
+// FixedSeparators maps separator modes to their literal separator.
+var FixedSeparators = map[string]string{
+	SepDash:  "-",
+	SepDot:   ".",
+	SepUnder: "_",
+	SepSpace: " ",
+	SepNone:  "",
+}
+
 // Case modes.
 const (
 	CaseLower  = "lower"
@@ -67,14 +85,6 @@ const (
 	CaseUpper  = "upper"
 	CaseRandom = "random"
 )
-
-var fixedSeparators = map[string]string{
-	SepDash:  "-",
-	SepDot:   ".",
-	SepUnder: "_",
-	SepSpace: " ",
-	SepNone:  "",
-}
 
 // Options configures passphrase generation.
 type Options struct {
@@ -86,7 +96,9 @@ type Options struct {
 	AppendSymbol bool   // append a random symbol
 	// AvoidAmbiguous prevents characters that look alike (see Ambiguous).
 	AvoidAmbiguous bool
-	Count          int // number of passphrases to generate
+	// MinLength is the minimum length in characters (0 = no minimum).
+	MinLength int
+	Count     int // number of passphrases to generate
 }
 
 // DefaultOptions returns sensible defaults.
@@ -99,39 +111,123 @@ func DefaultOptions() Options {
 	}
 }
 
+// Error codes. They are translated for display by the server and the
+// JavaScript client.
+const (
+	ErrWordsRange           = "words_range"
+	ErrCountRange           = "count_range"
+	ErrMinLengthRange       = "minlen_range"
+	ErrSepUnknown           = "sep_unknown"
+	ErrCustomTooLong        = "custom_too_long"
+	ErrCustomControl        = "custom_control"
+	ErrCustomAmbiguous      = "custom_ambiguous"
+	ErrCaseUnknown          = "case_unknown"
+	ErrNoWords              = "no_words"
+	ErrMinLengthUnreachable = "minlen_unreachable"
+)
+
+// Error is a validation error identified by a code.
+type Error struct {
+	Code string
+}
+
+func (e *Error) Error() string { return "passphrase: " + e.Code }
+
+// Codes returns the error codes contained in err (which may be joined).
+func Codes(err error) []string {
+	var out []string
+	var walk func(error)
+	walk = func(err error) {
+		if err == nil {
+			return
+		}
+		if e, ok := err.(*Error); ok {
+			out = append(out, e.Code)
+			return
+		}
+		if j, ok := err.(interface{ Unwrap() []error }); ok {
+			for _, e := range j.Unwrap() {
+				walk(e)
+			}
+		}
+	}
+	walk(err)
+	return out
+}
+
+func codeErr(code string) error { return &Error{Code: code} }
+
 // Validate checks the options against the allowed limits.
 func (o Options) Validate() error {
 	var errs []error
 	if o.Words < MinWords || o.Words > MaxWords {
-		errs = append(errs, fmt.Errorf("Anzahl Wörter muss zwischen %d und %d liegen", MinWords, MaxWords))
+		errs = append(errs, codeErr(ErrWordsRange))
 	}
 	if o.Count < MinCount || o.Count > MaxCount {
-		errs = append(errs, fmt.Errorf("Anzahl Passphrasen muss zwischen %d und %d liegen", MinCount, MaxCount))
+		errs = append(errs, codeErr(ErrCountRange))
+	}
+	if o.MinLength < 0 || o.MinLength > MaxMinLength {
+		errs = append(errs, codeErr(ErrMinLengthRange))
 	}
 	switch o.Separator {
 	case SepDash, SepDot, SepUnder, SepSpace, SepNone, SepDigit, SepSymbol:
 	case SepCustom:
 		if !utf8.ValidString(o.CustomSep) || utf8.RuneCountInString(o.CustomSep) > MaxSepLength {
-			errs = append(errs, fmt.Errorf("eigenes Trennzeichen darf höchstens %d Zeichen lang sein", MaxSepLength))
+			errs = append(errs, codeErr(ErrCustomTooLong))
 		}
-		for _, r := range o.CustomSep {
-			if unicode.IsControl(r) {
-				errs = append(errs, errors.New("eigenes Trennzeichen enthält Steuerzeichen"))
-				break
-			}
+		if strings.IndexFunc(o.CustomSep, unicode.IsControl) >= 0 {
+			errs = append(errs, codeErr(ErrCustomControl))
 		}
 		if o.AvoidAmbiguous && strings.ContainsAny(o.CustomSep, Ambiguous) {
-			errs = append(errs, fmt.Errorf("eigenes Trennzeichen enthält leicht verwechselbare Zeichen (%s)", Ambiguous))
+			errs = append(errs, codeErr(ErrCustomAmbiguous))
 		}
 	default:
-		errs = append(errs, fmt.Errorf("unbekanntes Trennzeichen %q", o.Separator))
+		errs = append(errs, codeErr(ErrSepUnknown))
 	}
 	switch o.Case {
 	case CaseLower, CaseTitle, CaseUpper, CaseRandom:
 	default:
-		errs = append(errs, fmt.Errorf("unbekannte Schreibweise %q", o.Case))
+		errs = append(errs, codeErr(ErrCaseUnknown))
 	}
 	return errors.Join(errs...)
+}
+
+func (o Options) digits() string {
+	if o.AvoidAmbiguous {
+		return SafeDigits
+	}
+	return Digits
+}
+
+func (o Options) symbols() string {
+	if o.AvoidAmbiguous {
+		return SafeSymbols
+	}
+	return Symbols
+}
+
+// sepLength is the length in characters of one separator.
+func (o Options) sepLength() int {
+	switch o.Separator {
+	case SepDigit, SepSymbol:
+		return 1
+	case SepCustom:
+		return utf8.RuneCountInString(o.CustomSep)
+	default:
+		return utf8.RuneCountInString(FixedSeparators[o.Separator])
+	}
+}
+
+// fixedLength is the length of everything except the words.
+func (o Options) fixedLength() int {
+	n := (o.Words - 1) * o.sepLength()
+	if o.AppendDigit {
+		n++
+	}
+	if o.AppendSymbol {
+		n++
+	}
+	return n
 }
 
 // Generator produces passphrases from a word list.
@@ -160,20 +256,6 @@ func (g *Generator) randChar(set string) (string, error) {
 		return "", err
 	}
 	return set[i : i+1], nil
-}
-
-func (o Options) digits() string {
-	if o.AvoidAmbiguous {
-		return SafeDigits
-	}
-	return Digits
-}
-
-func (o Options) symbols() string {
-	if o.AvoidAmbiguous {
-		return SafeSymbols
-	}
-	return Symbols
 }
 
 // Words returns the words usable with opts.
@@ -211,18 +293,84 @@ func (g *Generator) Words(opts Options) []string {
 	return out
 }
 
-// Generate creates opts.Count passphrases.
-func (g *Generator) Generate(opts Options) ([]string, error) {
+// Analysis describes the strength of passphrases generated with some options.
+type Analysis struct {
+	ListSize int     // usable words
+	Bits     float64 // entropy of one passphrase in bits
+	// LengthProbability is the share of phrases that reach MinLength
+	// (1 without a minimum length).
+	LengthProbability float64
+}
+
+// Analyze computes the entropy for opts. It returns an error if the options
+// are invalid or cannot be satisfied.
+func (g *Generator) Analyze(opts Options) (Analysis, error) {
 	if err := opts.Validate(); err != nil {
-		return nil, err
+		return Analysis{}, err
 	}
 	words := g.Words(opts)
 	if len(words) == 0 {
-		return nil, errors.New("zu wenige Wörter für diese Einstellungen")
+		return Analysis{}, codeErr(ErrNoWords)
 	}
+	p := lengthProbability(words, opts.Words, opts.MinLength-opts.fixedLength())
+	if p < MinLengthProbability {
+		return Analysis{}, codeErr(ErrMinLengthUnreachable)
+	}
+	return Analysis{
+		ListSize:          len(words),
+		Bits:              Entropy(opts, len(words)) + math.Log2(p),
+		LengthProbability: p,
+	}, nil
+}
+
+// lengthProbability returns the probability that n words drawn uniformly
+// from words have a total length of at least target characters.
+//
+// Rejecting phrases that are too short keeps the remaining ones uniformly
+// distributed, so the entropy is reduced by exactly log2(probability).
+func lengthProbability(words []string, n, target int) float64 {
+	if target <= 0 {
+		return 1
+	}
+	hist := map[int]float64{}
+	for _, w := range words {
+		hist[utf8.RuneCountInString(w)]++
+	}
+	total := float64(len(words))
+	// dist[s] = probability that the words so far have total length s.
+	dist := map[int]float64{0: 1}
+	for range n {
+		next := map[int]float64{}
+		for s, ps := range dist {
+			for l, c := range hist {
+				next[s+l] += ps * c / total
+			}
+		}
+		dist = next
+	}
+	var p float64
+	for s, ps := range dist {
+		if s >= target {
+			p += ps
+		}
+	}
+	return math.Min(p, 1)
+}
+
+// Generate creates opts.Count passphrases.
+func (g *Generator) Generate(opts Options) ([]string, error) {
+	if _, err := g.Analyze(opts); err != nil {
+		return nil, err
+	}
+	words := g.Words(opts)
+	target := opts.MinLength - opts.fixedLength()
 	out := make([]string, 0, opts.Count)
 	for range opts.Count {
-		p, err := g.one(opts, words)
+		picked, err := g.pickWords(words, opts.Words, target)
+		if err != nil {
+			return nil, err
+		}
+		p, err := g.assemble(opts, picked)
 		if err != nil {
 			return nil, err
 		}
@@ -231,9 +379,32 @@ func (g *Generator) Generate(opts Options) ([]string, error) {
 	return out, nil
 }
 
-func (g *Generator) one(opts Options, words []string) (string, error) {
+// pickWords draws n words until their total length reaches target.
+func (g *Generator) pickWords(words []string, n, target int) ([]string, error) {
+	// Analyze guarantees a probability of at least MinLengthProbability,
+	// so this limit is practically never reached.
+	const maxAttempts = 100_000
+	picked := make([]string, n)
+	for range maxAttempts {
+		length := 0
+		for i := range picked {
+			idx, err := g.randInt(len(words))
+			if err != nil {
+				return nil, err
+			}
+			picked[i] = words[idx]
+			length += utf8.RuneCountInString(words[idx])
+		}
+		if length >= target {
+			return picked, nil
+		}
+	}
+	return nil, codeErr(ErrMinLengthUnreachable)
+}
+
+func (g *Generator) assemble(opts Options, words []string) (string, error) {
 	var b strings.Builder
-	for i := range opts.Words {
+	for i, word := range words {
 		if i > 0 {
 			sep, err := g.separator(opts)
 			if err != nil {
@@ -241,11 +412,7 @@ func (g *Generator) one(opts Options, words []string) (string, error) {
 			}
 			b.WriteString(sep)
 		}
-		idx, err := g.randInt(len(words))
-		if err != nil {
-			return "", err
-		}
-		w, err := g.applyCase(words[idx], opts.Case)
+		w, err := g.applyCase(word, opts.Case)
 		if err != nil {
 			return "", err
 		}
@@ -277,7 +444,7 @@ func (g *Generator) separator(opts Options) (string, error) {
 	case SepCustom:
 		return opts.CustomSep, nil
 	default:
-		return fixedSeparators[opts.Separator], nil
+		return FixedSeparators[opts.Separator], nil
 	}
 }
 
@@ -311,8 +478,9 @@ func title(w string) string {
 }
 
 // Entropy returns the entropy in bits of a single passphrase generated with
-// opts from a list of listSize usable words (see Generator.Words). Only randomness is counted; fixed
-// transformations (e.g. upper case) add nothing.
+// opts from a list of listSize usable words (see Generator.Words), not
+// counting a minimum length (see Generator.Analyze). Only randomness is
+// counted; fixed transformations (e.g. upper case) add nothing.
 func Entropy(opts Options, listSize int) float64 {
 	bits := float64(opts.Words) * math.Log2(float64(listSize))
 	seps := float64(opts.Words - 1)
@@ -334,16 +502,34 @@ func Entropy(opts Options, listSize int) float64 {
 	return bits
 }
 
+// Strength ratings.
+const (
+	StrengthWeak       = "weak"
+	StrengthMedium     = "medium"
+	StrengthStrong     = "strong"
+	StrengthVeryStrong = "very_strong"
+)
+
 // Strength gives a rough rating for an entropy value.
 func Strength(bits float64) string {
 	switch {
 	case bits < 50:
-		return "schwach"
+		return StrengthWeak
 	case bits < 65:
-		return "mittel"
+		return StrengthMedium
 	case bits < 80:
-		return "stark"
+		return StrengthStrong
 	default:
-		return "sehr stark"
+		return StrengthVeryStrong
 	}
+}
+
+// GuessesPerSecond is the attacker model for CrackSeconds: a well-equipped
+// offline attack against a fast hash.
+const GuessesPerSecond = 1e12
+
+// CrackSeconds returns the average time in seconds to guess a passphrase
+// with the given entropy (half the search space) at GuessesPerSecond.
+func CrackSeconds(bits float64) float64 {
+	return math.Exp2(bits-1) / GuessesPerSecond
 }

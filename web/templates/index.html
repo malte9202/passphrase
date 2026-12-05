@@ -1,91 +1,105 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="{{.UI}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Passphrase-Generator</title>
+<title>{{.T "title"}}</title>
 <link rel="stylesheet" href="/static/style.css">
+<script type="application/json" id="config">{{.Config}}</script>
+<script src="/static/passgen.js" defer></script>
 <script src="/static/app.js" defer></script>
 </head>
 <body>
 <main>
   <header>
-    <h1>Passphrase-Generator</h1>
-    <p class="lead">Sichere, gut merkbare Passphrasen aus zufälligen Wörtern, erzeugt mit einem kryptografisch sicheren Zufallsgenerator.</p>
+    <div class="topline">
+      <h1>{{.T "title"}}</h1>
+      <a id="lang-switch" href="/?ui={{.OtherUI}}" hreflang="{{.OtherUI}}" lang="{{.OtherUI}}">{{.T "other_lang"}}</a>
+    </div>
+    <p class="lead">{{.T "lead"}}</p>
   </header>
 
   <form id="options" method="get" action="/">
+    <input type="hidden" name="ui" value="{{.UI}}">
     <div class="grid">
-      <label>Wortliste
+      <label>{{.T "wordlist"}}
         <select name="lang">
-          {{range .Lists}}<option value="{{.ID}}"{{if eq .ID $.Req.Lang}} selected{{end}}>{{.Name}} ({{len .Words}} Wörter)</option>{{end}}
+          {{range .Lists}}<option value="{{.ID}}"{{if eq .ID $.Req.Lang}} selected{{end}}>{{.Name}} ({{len .Words}} {{$.T "words_unit"}})</option>{{end}}
         </select>
       </label>
 
-      <label><span>Anzahl Wörter: <output id="words-out" for="words">{{.Req.Opts.Words}}</output></span>
-        <input type="range" id="words" name="words" min="{{.MinWords}}" max="{{.MaxWords}}" value="{{.Req.Opts.Words}}">
+      <label><span>{{.T "num_words"}}: <output id="words-out" for="words">{{.Req.Opts.Words}}</output></span>
+        <input type="range" id="words" name="words" min="{{.Config.MinWords}}" max="{{.Config.MaxWords}}" value="{{.Req.Opts.Words}}">
       </label>
 
-      <label>Trennzeichen
+      <label>{{.T "separator"}}
         <select name="sep" id="sep">
           {{$s := .Req.Opts.Separator}}
-          <option value="dash"{{if eq $s "dash"}} selected{{end}}>Bindestrich ( - )</option>
-          <option value="dot"{{if eq $s "dot"}} selected{{end}}>Punkt ( . )</option>
-          <option value="underscore"{{if eq $s "underscore"}} selected{{end}}>Unterstrich ( _ )</option>
-          <option value="space"{{if eq $s "space"}} selected{{end}}>Leerzeichen</option>
-          <option value="none"{{if eq $s "none"}} selected{{end}}>Keins</option>
-          <option value="digit"{{if eq $s "digit"}} selected{{end}}>Zufällige Ziffer</option>
-          <option value="symbol"{{if eq $s "symbol"}} selected{{end}}>Zufälliges Sonderzeichen</option>
-          <option value="custom"{{if eq $s "custom"}} selected{{end}}>Eigenes …</option>
+          <option value="dash"{{if eq $s "dash"}} selected{{end}}>{{.T "sep_dash"}}</option>
+          <option value="dot"{{if eq $s "dot"}} selected{{end}}>{{.T "sep_dot"}}</option>
+          <option value="underscore"{{if eq $s "underscore"}} selected{{end}}>{{.T "sep_underscore"}}</option>
+          <option value="space"{{if eq $s "space"}} selected{{end}}>{{.T "sep_space"}}</option>
+          <option value="none"{{if eq $s "none"}} selected{{end}}>{{.T "sep_none"}}</option>
+          <option value="digit"{{if eq $s "digit"}} selected{{end}}>{{.T "sep_digit"}}</option>
+          <option value="symbol"{{if eq $s "symbol"}} selected{{end}}>{{.T "sep_symbol"}}</option>
+          <option value="custom"{{if eq $s "custom"}} selected{{end}}>{{.T "sep_custom"}}</option>
         </select>
       </label>
 
-      <label id="custom-wrap">Eigenes Trennzeichen
-        <input type="text" name="custom" maxlength="{{.MaxSep}}" value="{{.Req.Opts.CustomSep}}" autocomplete="off">
+      <label id="custom-wrap">{{.T "custom_sep"}}
+        <input type="text" name="custom" maxlength="{{.Config.MaxSepLength}}" value="{{.Req.Opts.CustomSep}}" autocomplete="off">
       </label>
 
-      <label>Schreibweise
+      <label>{{.T "case"}}
         <select name="case">
           {{$c := .Req.Opts.Case}}
-          <option value="lower"{{if eq $c "lower"}} selected{{end}}>kleinbuchstaben</option>
-          <option value="title"{{if eq $c "title"}} selected{{end}}>Großer Anfangsbuchstabe</option>
-          <option value="upper"{{if eq $c "upper"}} selected{{end}}>GROSSBUCHSTABEN</option>
-          <option value="random"{{if eq $c "random"}} selected{{end}}>Zufällig gemischt</option>
+          <option value="lower"{{if eq $c "lower"}} selected{{end}}>{{.T "case_lower"}}</option>
+          <option value="title"{{if eq $c "title"}} selected{{end}}>{{.T "case_title"}}</option>
+          <option value="upper"{{if eq $c "upper"}} selected{{end}}>{{.T "case_upper"}}</option>
+          <option value="random"{{if eq $c "random"}} selected{{end}}>{{.T "case_random"}}</option>
         </select>
       </label>
 
-      <label>Anzahl Passphrasen
-        <input type="number" name="count" min="1" max="{{.MaxCount}}" value="{{.Req.Opts.Count}}">
+      <label>{{.T "count"}}
+        <input type="number" name="count" min="{{.Config.MinCount}}" max="{{.Config.MaxCount}}" value="{{.Req.Opts.Count}}">
+      </label>
+
+      <label>{{.T "min_length"}}
+        <input type="number" name="minlen" min="0" max="{{.Config.MaxMinLength}}" value="{{.Req.Opts.MinLength}}">
       </label>
     </div>
 
     <fieldset class="checks">
-      <label><input type="checkbox" name="digit" value="on"{{if .Req.Opts.AppendDigit}} checked{{end}}> Ziffer anhängen</label>
-      <label><input type="checkbox" name="symbol" value="on"{{if .Req.Opts.AppendSymbol}} checked{{end}}> Sonderzeichen anhängen <small>(<code>{{.Symbols}}</code>)</small></label>
-      <label><input type="checkbox" name="noamb" value="on"{{if .Req.Opts.AvoidAmbiguous}} checked{{end}}> Ähnlich aussehende Zeichen vermeiden <small>(<code>{{.Ambig}}</code>)</small></label>
+      <label><input type="checkbox" name="digit" value="on"{{if .Req.Opts.AppendDigit}} checked{{end}}> {{.T "append_digit"}}</label>
+      <label><input type="checkbox" name="symbol" value="on"{{if .Req.Opts.AppendSymbol}} checked{{end}}> {{.T "append_symbol"}} <small>(<code>{{.Config.Symbols}}</code>)</small></label>
+      <label><input type="checkbox" name="noamb" value="on"{{if .Req.Opts.AvoidAmbiguous}} checked{{end}}> {{.T "avoid_ambiguous"}} <small>(<code>{{.Config.Ambiguous}}</code>)</small></label>
     </fieldset>
 
-    <button type="submit">Neu generieren</button>
+    <button type="submit" name="gen" value="1">{{.T "generate"}}</button>
   </form>
 
   <section id="result" aria-live="polite">
+    {{if not .ServerGen}}<noscript><p class="notice warn">{{.T "noscript"}}</p></noscript>{{end}}
+    <p id="origin" class="notice{{if .ServerGen}} warn{{end}}"{{if not .ServerGen}} hidden{{end}}>{{if .ServerGen}}{{.T "generated_server"}}{{end}}</p>
     <p id="error" class="error"{{if not .Error}} hidden{{end}}>{{.Error}}</p>
-    {{with .Result}}
-    <div class="entropy">
-      <span>Entropie: <strong id="bits">{{.Entropy}}</strong> Bit pro Passphrase</span>
-      <small class="listsize">({{.ListSize}} Wörter nutzbar)</small>
-      <meter id="meter" min="0" max="128" low="50" high="80" optimum="128" value="{{.Entropy}}"></meter>
-      <span id="strength" class="strength">{{.Strength}}</span>
+    <div id="analysis"{{if not .Analysis}} hidden{{end}}>
+      <div class="entropy">
+        <span>{{.T "entropy"}}: <strong id="bits">{{with .Analysis}}{{.Bits}}{{end}}</strong> {{.T "bits_per_phrase"}}</span>
+        <small class="listsize">(<span id="listsize">{{with .Analysis}}{{.ListSize}}{{end}}</span> {{.T "words_usable"}})</small>
+        <meter id="meter" min="0" max="128" low="50" high="80" optimum="128" value="{{with .Analysis}}{{.Bits}}{{else}}0{{end}}"></meter>
+        <span id="strength" class="strength">{{with .Analysis}}{{.Label}}{{end}}</span>
+      </div>
+      <p class="crack"><span>{{.T "crack_time"}}:</span> <strong id="crack">{{with .Analysis}}{{.CrackTime}}{{end}}</strong></p>
     </div>
     <ul id="list" class="phrases">
-      {{range .Passphrases}}<li><code>{{.}}</code><button type="button" class="copy" hidden>Kopieren</button></li>{{end}}
+      {{range .Phrases}}<li><code>{{.}}</code><button type="button" class="copy" hidden>{{$.T "copy"}}</button></li>{{end}}
     </ul>
-    {{end}}
   </section>
 
   <footer>
-    <p>Passphrasen werden nur im Arbeitsspeicher erzeugt und weder gespeichert noch protokolliert.
-       Auch die API steht zur Verfügung: <code>/api/generate?words=6&amp;sep=dot&amp;lang=en</code></p>
+    <p>{{.T "footer_privacy"}}</p>
+    <p>{{.T "footer_api"}} <code>/api/generate?words=6&amp;sep=dot&amp;lang=en</code></p>
+    <p>{{.T "footer_lists"}}</p>
   </footer>
 </main>
 </body>

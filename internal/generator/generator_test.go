@@ -217,3 +217,77 @@ func TestEntropyAvoidAmbiguous(t *testing.T) {
 		t.Fatalf("Entropy = %v, want %v", got, want)
 	}
 }
+
+func TestLengthProbabilityBruteForce(t *testing.T) {
+	words := []string{"ab", "abc", "abcd", "abcdefg", "xy"}
+	for target := 0; target <= 22; target++ {
+		hits, total := 0, 0
+		for _, a := range words {
+			for _, b := range words {
+				for _, c := range words {
+					total++
+					if len(a)+len(b)+len(c) >= target {
+						hits++
+					}
+				}
+			}
+		}
+		want := float64(hits) / float64(total)
+		if got := lengthProbability(words, 3, target); math.Abs(got-want) > 1e-12 {
+			t.Errorf("target %d: got %v, want %v", target, got, want)
+		}
+	}
+}
+
+func TestMinLength(t *testing.T) {
+	g := New([]string{"ab", "abc", "abcd", "abcdefghij"})
+	o := DefaultOptions() // 5 words, dash => 4 separator chars
+	o.MinLength, o.Count, o.AppendDigit = 30, MaxCount, true
+	out, err := g.Generate(o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range out {
+		if len([]rune(p)) < 30 {
+			t.Errorf("%q shorter than 30", p)
+		}
+	}
+	a, err := g.Analyze(o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := Entropy(o, 4)
+	if a.LengthProbability >= 1 || a.Bits >= base || math.Abs(a.Bits-(base+math.Log2(a.LengthProbability))) > 1e-9 {
+		t.Errorf("analysis %+v, base %v", a, base)
+	}
+	// Without a minimum the full entropy remains.
+	o.MinLength = 0
+	if a, _ := g.Analyze(o); a.Bits != base || a.LengthProbability != 1 {
+		t.Errorf("analysis without minimum: %+v", a)
+	}
+}
+
+func TestMinLengthUnreachable(t *testing.T) {
+	g := New([]string{"ab", "abc"})
+	o := DefaultOptions()
+	o.MinLength = 100
+	_, err := g.Generate(o)
+	if codes := Codes(err); len(codes) != 1 || codes[0] != ErrMinLengthUnreachable {
+		t.Fatalf("err = %v, codes %v", err, codes)
+	}
+}
+
+func TestCodes(t *testing.T) {
+	o := DefaultOptions()
+	o.Words, o.Case = 99, "x"
+	got := strings.Join(Codes(o.Validate()), ",")
+	if got != ErrWordsRange+","+ErrCaseUnknown {
+		t.Fatalf("Codes = %s", got)
+	}
+}
+
+func TestCrackSeconds(t *testing.T) {
+	if got := CrackSeconds(41); math.Abs(got-math.Exp2(40)/1e12) > 1e-9 {
+		t.Fatalf("CrackSeconds(41) = %v", got)
+	}
+}

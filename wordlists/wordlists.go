@@ -32,6 +32,11 @@ func Load(id, name string) (*List, error) {
 		if w == "" {
 			continue
 		}
+		if !isLowerASCII(w) {
+			// The JavaScript generator relies on this: case mapping and
+			// length are then identical in Go and JavaScript.
+			return nil, fmt.Errorf("wordlist %q: %q is not lowercase a-z or -", id, w)
+		}
 		if _, dup := seen[w]; dup {
 			continue // duplicates would silently reduce entropy
 		}
@@ -47,10 +52,20 @@ func Load(id, name string) (*List, error) {
 	return &List{ID: id, Name: name, Words: words}, nil
 }
 
+// isLowerASCII reports whether w consists of a-z and hyphens only.
+func isLowerASCII(w string) bool {
+	for i := 0; i < len(w); i++ {
+		if (w[i] < 'a' || w[i] > 'z') && w[i] != '-' {
+			return false
+		}
+	}
+	return true
+}
+
 // All loads all built-in word lists in display order.
 func All() ([]*List, error) {
 	defs := []struct{ id, name string }{
-		{"de", "Deutsch"},
+		{"de", "Deutsch (dys2p)"},
 		{"en", "English (EFF)"},
 	}
 	out := make([]*List, 0, len(defs))
