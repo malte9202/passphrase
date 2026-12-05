@@ -104,7 +104,7 @@ type Options struct {
 // DefaultOptions returns sensible defaults.
 func DefaultOptions() Options {
 	return Options{
-		Words:     5,
+		Words:     6,
 		Separator: SepDash,
 		Case:      CaseLower,
 		Count:     5,

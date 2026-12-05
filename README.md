@@ -85,7 +85,7 @@ docker run --rm -p 127.0.0.1:8080:8080 -e HSTS=true -e TRUST_PROXY=true passphra
 | Parameter | Werte | Standard |
 |-----------|-------|----------|
 | `lang`    | `de`, `en` | `de` |
-| `words`   | 3–12 | 5 |
+| `words`   | 3–12 | 6 |
 | `sep`     | `dash`, `dot`, `underscore`, `space`, `none`, `digit`, `symbol`, `custom` | `dash` |
 | `custom`  | eigenes Trennzeichen (bei `sep=custom`, max. 3 Zeichen) | – |
 | `case`    | `lower`, `title`, `upper`, `random` | `lower` |

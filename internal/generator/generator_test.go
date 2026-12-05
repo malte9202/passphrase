@@ -131,7 +131,8 @@ func TestRandomness(t *testing.T) {
 }
 
 func TestEntropy(t *testing.T) {
-	o := DefaultOptions() // 5 words, dash, lower
+	o := DefaultOptions() // dash, lower
+	o.Words = 5
 	if got, want := Entropy(o, 8192), 65.0; math.Abs(got-want) > 1e-9 {
 		t.Fatalf("Entropy = %v, want %v", got, want)
 	}
@@ -211,7 +212,7 @@ func TestAvoidAmbiguousCustomSep(t *testing.T) {
 
 func TestEntropyAvoidAmbiguous(t *testing.T) {
 	o := DefaultOptions()
-	o.AvoidAmbiguous, o.AppendDigit, o.AppendSymbol = true, true, true
+	o.Words, o.AvoidAmbiguous, o.AppendDigit, o.AppendSymbol = 5, true, true, true
 	want := 5*13 + math.Log2(8) + math.Log2(float64(len(Symbols)-1))
 	if got := Entropy(o, 8192); math.Abs(got-want) > 1e-9 {
 		t.Fatalf("Entropy = %v, want %v", got, want)
@@ -241,7 +242,8 @@ func TestLengthProbabilityBruteForce(t *testing.T) {
 
 func TestMinLength(t *testing.T) {
 	g := New([]string{"ab", "abc", "abcd", "abcdefghij"})
-	o := DefaultOptions() // 5 words, dash => 4 separator chars
+	o := DefaultOptions() // dash => 4 separator chars with 5 words
+	o.Words = 5
 	o.MinLength, o.Count, o.AppendDigit = 30, MaxCount, true
 	out, err := g.Generate(o)
 	if err != nil {
