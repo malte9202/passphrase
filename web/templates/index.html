@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Passphrase-Generator</title>
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Passphrase-Generator</h1>
+    <p class="lead">Sichere, gut merkbare Passphrasen aus zufälligen Wörtern, erzeugt mit einem kryptografisch sicheren Zufallsgenerator.</p>
+  </header>
+
+  <form id="options" method="get" action="/">
+    <div class="grid">
+      <label>Wortliste
+        <select name="lang">
+          {{range .Lists}}<option value="{{.ID}}"{{if eq .ID $.Req.Lang}} selected{{end}}>{{.Name}} ({{len .Words}} Wörter)</option>{{end}}
+        </select>
+      </label>
+
+      <label><span>Anzahl Wörter: <output id="words-out" for="words">{{.Req.Opts.Words}}</output></span>
+        <input type="range" id="words" name="words" min="{{.MinWords}}" max="{{.MaxWords}}" value="{{.Req.Opts.Words}}">
+      </label>
+
+      <label>Trennzeichen
+        <select name="sep" id="sep">
+          {{$s := .Req.Opts.Separator}}
+          <option value="dash"{{if eq $s "dash"}} selected{{end}}>Bindestrich ( - )</option>
+          <option value="dot"{{if eq $s "dot"}} selected{{end}}>Punkt ( . )</option>
+          <option value="underscore"{{if eq $s "underscore"}} selected{{end}}>Unterstrich ( _ )</option>
+          <option value="space"{{if eq $s "space"}} selected{{end}}>Leerzeichen</option>
+          <option value="none"{{if eq $s "none"}} selected{{end}}>Keins</option>
+          <option value="digit"{{if eq $s "digit"}} selected{{end}}>Zufällige Ziffer</option>
+          <option value="symbol"{{if eq $s "symbol"}} selected{{end}}>Zufälliges Sonderzeichen</option>
+          <option value="custom"{{if eq $s "custom"}} selected{{end}}>Eigenes …</option>
+        </select>
+      </label>
+
+      <label id="custom-wrap">Eigenes Trennzeichen
+        <input type="text" name="custom" maxlength="{{.MaxSep}}" value="{{.Req.Opts.CustomSep}}" autocomplete="off">
+      </label>
+
+      <label>Schreibweise
+        <select name="case">
+          {{$c := .Req.Opts.Case}}
+          <option value="lower"{{if eq $c "lower"}} selected{{end}}>kleinbuchstaben</option>
+          <option value="title"{{if eq $c "title"}} selected{{end}}>Großer Anfangsbuchstabe</option>
+          <option value="upper"{{if eq $c "upper"}} selected{{end}}>GROSSBUCHSTABEN</option>
+          <option value="random"{{if eq $c "random"}} selected{{end}}>Zufällig gemischt</option>
+        </select>
+      </label>
+
+      <label>Anzahl Passphrasen
+        <input type="number" name="count" min="1" max="{{.MaxCount}}" value="{{.Req.Opts.Count}}">
+      </label>
+    </div>
+
+    <fieldset class="checks">
+      <label><input type="checkbox" name="digit" value="on"{{if .Req.Opts.AppendDigit}} checked{{end}}> Ziffer anhängen</label>
+      <label><input type="checkbox" name="symbol" value="on"{{if .Req.Opts.AppendSymbol}} checked{{end}}> Sonderzeichen anhängen <small>({{.Symbols}})</small></label>
+    </fieldset>
+
+    <button type="submit">Neu generieren</button>
+  </form>
+
+  <section id="result" aria-live="polite">
+    <p id="error" class="error"{{if not .Error}} hidden{{end}}>{{.Error}}</p>
+    {{with .Result}}
+    <div class="entropy">
+      <span>Entropie: <strong id="bits">{{.Entropy}}</strong> Bit pro Passphrase</span>
+      <meter id="meter" min="0" max="128" low="50" high="80" optimum="128" value="{{.Entropy}}"></meter>
+      <span id="strength" class="strength">{{.Strength}}</span>
+    </div>
+    <ul id="list" class="phrases">
+      {{range .Passphrases}}<li><code>{{.}}</code><button type="button" class="copy" hidden>Kopieren</button></li>{{end}}
+    </ul>
+    {{end}}
+  </section>
+
+  <footer>
+    <p>Passphrasen werden nur im Arbeitsspeicher erzeugt und weder gespeichert noch protokolliert.
+       Auch die API steht zur Verfügung: <code>/api/generate?words=6&amp;sep=dot&amp;lang=en</code></p>
+  </footer>
+</main>
+</body>
+</html>
